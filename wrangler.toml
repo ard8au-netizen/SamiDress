@@ -1,0 +1,21 @@
+# SamiDress Job Tracker. PRD: docs/PRD.md (section 14, M1).
+name = "samidress"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+# FR-005: served only on the custom domain. No workers.dev address, no preview URLs.
+workers_dev = false
+preview_urls = false
+
+routes = [
+  { pattern = "samidress.rahman-solutions.com", custom_domain = true }
+]
+
+[observability]
+enabled = true
+
+# Required secrets (set with `npx wrangler secret put <NAME>`, never committed):
+#   ACCESS_TEAM_DOMAIN  e.g. <team>.cloudflareaccess.com
+#   ACCESS_AUD          Audience tag of the Access application
+#   ALLOWED_EMAIL       Samira's sign-in email
+# For local `npm run dev`, put the same three in .dev.vars (git-ignored).
