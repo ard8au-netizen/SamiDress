@@ -85,7 +85,7 @@ These are deliberately out of scope for v1. Section 15 holds the backlog.
 | Item | One garment line in a job: garment type, quantity, service, line price and optional fitting notes. |
 | Job reference | A unique code such as SD-0042. Used on screen and in messages. |
 | Finished | The date Samira marks the garment as finished. Starts the payment clock. |
-| Due date | Finished date plus 20 calendar days. |
+| Due date | Finished date plus the days to pay (20 calendar days by default, set in Message settings). |
 | Overdue | Unpaid, finished, and today is after the due date. |
 | Message link | A WhatsApp link that opens a chat with the customer and fills in the message. Samira presses send. |
 | Rework | A new job linked to an original job, for work redone for the customer. |
@@ -173,7 +173,7 @@ Active jobs that are already paid stay in Active until they are marked finished.
 ### 7.4 Lifecycle and payment
 
 - **FR-040** "Mark finished" sets the status to Completed and records the finished date. The date defaults to today and can be backdated up to 7 days. Future dates are rejected.
-- **FR-041** The due date is the finished date plus 20 calendar days. It is shown on the job and on the Awaiting payment card, for example "Pay by Thu 21 Jan 2027".
+- **FR-041** The due date is the finished date plus the days to pay (default 20 calendar days, FR-085). The number of days is saved on the job when it is marked finished, so a later settings change does not move an existing due date. It is shown on the job and on the Awaiting payment card, for example "Pay by Thu 21 Jan 2027".
 - **FR-042** "Record payment" records the job total as paid on a chosen date (default today). There is no field for a partial amount.
 - **FR-043** "Unmark paid" is available with a confirmation.
 - **FR-044** "Cancel" is available for unpaid Active and Completed jobs. It needs a confirmation. An optional reason can be entered.
@@ -184,7 +184,7 @@ Active jobs that are already paid stay in Active until they are marked finished.
 
 ### 7.5 Views, menu and search
 
-- **FR-050** The menu lists: Active, Awaiting payment, Overdue, History and Monthly totals. Opening the app shows Active.
+- **FR-050** The menu lists: Active, Awaiting payment, Overdue, History, Monthly totals and Message settings. Opening the app shows Active.
 - **FR-051** Sorting:
   - Active: by deadline, soonest first
   - Awaiting payment: by due date, soonest first
@@ -205,6 +205,23 @@ Active jobs that are already paid stay in Active until they are marked finished.
 ### 7.7 Activity log
 
 - **FR-070** The app logs these events for each job: created, edited, finished, payment recorded, payment unmarked, cancelled, refunded, rework created, WhatsApp opened, message marked sent, reminder opened, and deleted.
+
+### 7.8 Message settings
+
+- **FR-080** The menu includes "Message settings". It lists every detail that the message templates in section 11 fill in, other than the details that come from each job.
+- **FR-081** Samira can edit these fields. Each one is required.
+  - Business name (up to 40 characters, default "SamiDress"). First line of every message.
+  - Opening line (up to 200 characters, default "thank you for choosing SamiDress. Here are the details of your order:"). Follows "Hi {first_name}," in the order message.
+  - Drop-off and collection hours (up to 120 characters, default "Monday to Friday, 11am to 1pm and 5pm to 7pm")
+  - Address (up to 120 characters, default "32 Stratton Road, GL1 4HB")
+  - Payment method (up to 60 characters, default "cash only")
+  - Days to pay after finishing (whole number 1 to 90, default 20)
+  - Sign-off name (up to 40 characters, default "Samira")
+- **FR-082** The settings screen shows a live preview of the order message and the payment reminder, using a real job, and updates as Samira types.
+- **FR-083** Nothing changes until Samira taps "Save settings". Saved settings apply to every message opened after saving. Messages already opened are not changed.
+- **FR-084** "Reset to original wording" fills the fields with the defaults in FR-081 after a confirmation. It is not saved until Samira taps "Save settings".
+- **FR-085** Days to pay sets the due date for jobs marked finished after saving (FR-041). Jobs already finished keep their due date.
+- **FR-086** Saving settings is logged in `settings_events` with the date and time and the fields that changed.
 
 ---
 
@@ -257,6 +274,7 @@ Dates are stored as ISO dates (YYYY-MM-DD). Money is stored as integer pence.
 - `deadline_date` (required)
 - `notes` (internal, optional)
 - `finished_on` (nullable)
+- `due_days` (nullable, copied from settings when the job is marked finished)
 - `paid_on` (nullable)
 - `cancelled_on` (nullable)
 - `cancel_reason` (nullable)
@@ -276,6 +294,16 @@ Dates are stored as ISO dates (YYYY-MM-DD). Money is stored as integer pence.
 - `line_pence` (integer, 0 or more)
 - `fitting_notes` (optional, up to 500 characters)
 
+**settings** (a single row)
+- `business_name`, `opening_line`, `hours`, `address`, `payment_method`, `sign_off` (text, required)
+- `due_days` (integer, 1 to 90, default 20)
+- `updated_at`
+
+**settings_events**
+- `id` (primary key)
+- `changed_fields` (JSON: field names with old and new values)
+- `created_at`
+
 **job_events**
 - `id` (primary key)
 - `job_id` (foreign key to jobs, cascade delete)
@@ -286,7 +314,7 @@ Dates are stored as ISO dates (YYYY-MM-DD). Money is stored as integer pence.
 ### 9.2 Derived values (calculated, not stored)
 
 - Job total: sum of `items.line_pence`
-- Due date: `finished_on` plus 20 days
+- Due date: `finished_on` plus `due_days`
 - Days overdue: today minus due date, when positive
 
 ### 9.3 Indexes
@@ -418,26 +446,26 @@ Rework is a job type, not a status, so it is shown as a tag beside the status ba
 
 ## 11. Message templates
 
-Variables appear in curly brackets. Line breaks are part of the message.
+Variables appear in curly brackets. Line breaks are part of the message. The templates below show the default wording. `{business_name}`, `{opening_line}`, `{hours}`, `{address}`, `{payment_method}`, `{due_days}` and `{sign_off}` come from Message settings (section 7.8). Everything else comes from the job.
 
 ### 11.1 Confirmation (sent with "Send to customer")
 
 ```
-SamiDress
+{business_name}
 Ref: {reference}
 
-Hi {first_name}, thank you for choosing SamiDress. Here are the details of your order:
+Hi {first_name}, {opening_line}
 
 {item_lines}
 
 Total ({cost_status}): £{total}
 Deadline: {deadline_long}
 
-Drop-off and collection: Monday to Friday, 11am to 1pm and 5pm to 7pm
-Address: 32 Stratton Road, GL1 4HB
-Payment: cash only, due within 20 days of your garment being finished.
+Drop-off and collection: {hours}
+Address: {address}
+Payment: {payment_method}, due within {due_days} days of your garment being finished.
 
-Samira
+{sign_off}
 ```
 
 - `{item_lines}`: one line per item, in entry order, formatted as `{quantity} x {garment_type}: {service}, £{line_total}`.
@@ -449,14 +477,14 @@ Samira
 Before the due date:
 
 ```
-SamiDress
+{business_name}
 Ref: {reference}
 
 Hi {first_name}, a reminder that payment of £{total} for your order is due by {due_long}.
-Payment is cash only, at 32 Stratton Road, GL1 4HB, Monday to Friday, 11am to 1pm or 5pm to 7pm.
+Payment is {payment_method}, at {address}, {hours}.
 
 Thank you,
-Samira
+{sign_off}
 ```
 
 After the due date, replace "is due by {due_long}" with "was due on {due_long}".
@@ -584,7 +612,20 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 | TC-G06 | A | Delete a job, then create a new job | New reference is the next number, not the deleted one |
 | TC-G07 | A | Perform each action in FR-070 | Each produces one log entry with the correct type |
 
-### 12.8 Layout, accessibility and performance
+### 12.8 Message settings
+
+| ID | Type | Scenario | Expected result |
+|---|---|---|---|
+| TC-J01 | A | Change the address and save | The next order message and reminder use the new address |
+| TC-J02 | A | Clear any field and save | Rejected with a field error. Saved settings unchanged. |
+| TC-J03 | A | Days to pay of 0, 91 or 7.5 | Rejected. 1 and 90 accepted. |
+| TC-J04 | A | Change days to pay from 20 to 14, then mark a job finished | New job's due date is 14 days after finishing. Jobs finished earlier keep 20 days. |
+| TC-J05 | A | Edit fields without saving, then leave the screen | Saved settings unchanged |
+| TC-J06 | A | Reset to original wording and save | Every field matches the defaults in FR-081 |
+| TC-J07 | M | Type in a field | Both previews update as you type |
+| TC-J08 | A | Save settings | One log entry with the changed fields |
+
+### 12.9 Layout, accessibility and performance
 
 | ID | Type | Scenario | Expected result |
 |---|---|---|---|
@@ -599,7 +640,7 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 | TC-H09 | A | Load the first screen on a simulated 4G connection | Usable within 2 seconds |
 | TC-H10 | M | Enable reduced motion | Sheets and toasts appear without the fade |
 
-### 12.9 Time and copy
+### 12.10 Time and copy
 
 | ID | Type | Scenario | Expected result |
 |---|---|---|---|
@@ -619,8 +660,8 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 - A second email address that is not in the policy is confirmed to be denied.
 - Samira uses the app for one week alongside her current method, with real jobs, before cutover.
 - Two handover documents exist:
-  - **For Samira:** a one-page guide covering adding a job, sending a message, marking finished, recording payment, and checking overdue jobs.
-  - **For ARD:** a runbook covering deployment, rotating secrets, changing the hours or message wording, and restoring from D1 Time Travel.
+  - **For Samira:** a one-page guide covering adding a job, sending a message, marking finished, recording payment, checking overdue jobs and changing message settings.
+  - **For ARD:** a runbook covering deployment, rotating secrets, changing message wording beyond what Message settings covers, and restoring from D1 Time Travel.
 
 ---
 
@@ -631,7 +672,7 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 | M1: Foundation | Worker project in TypeScript, Wrangler configuration, custom domain, Cloudflare Access application, token verification, security headers | TC-A01 to TC-A07 |
 | M2: Data | D1 schema and migrations, customer and job create, read, update, items | TC-B01 to TC-B06, TC-C01 to TC-C16 |
 | M3: Lifecycle and views | Finished, payment, cancel, refund, rework, due-date logic, views, menu counts, search, monthly totals, customer history | TC-E01 to TC-E18, TC-F01 to TC-F12 |
-| M4: Messages | Confirmation and reminder templates, link builder, activity log, message-marked-sent | TC-D01 to TC-D09, TC-I03 |
+| M4: Messages | Confirmation and reminder templates, link builder, activity log, message-marked-sent, message settings | TC-D01 to TC-D09, TC-I03, TC-J01 to TC-J08 |
 | M5: Deletion and polish | Job deletion, customer cleanup, layout, accessibility, performance | TC-G01 to TC-G07, TC-H01 to TC-H10, TC-I01, TC-I02, TC-I04 |
 | M6: Trial and handover | Device testing, one-week parallel use, documentation | Definition of done (section 13) |
 
