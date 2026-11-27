@@ -85,6 +85,7 @@ These are deliberately out of scope for v1. Section 15 holds the backlog.
 | Item | One garment line in a job: garment type, quantity, service, line price and optional fitting notes. |
 | Job reference | A unique code such as SD-0042. Used on screen and in messages. |
 | Finished | The date Samira marks the garment as finished. Starts the payment clock. |
+| Requested completion deadline | The date the customer asked for the work to be finished. Stored as `deadline_date`. Shown in the app and in messages as "Requested completion deadline". |
 | Due date | Finished date plus the days to pay (20 calendar days by default, set in Message settings). |
 | Overdue | Unpaid, finished, and today is after the due date. |
 | Message link | A WhatsApp link that opens a chat with the customer and fills in the message. Samira presses send. |
@@ -141,7 +142,7 @@ Active jobs that are already paid stay in Active until they are marked finished.
 - **FR-010** Job form fields:
   - Customer name (required)
   - Contact number (required, UK)
-  - Deadline date (required)
+  - Requested completion deadline (required). The date the customer asked for the work to be finished.
   - Cost status: Approximate or Confirmed (default Approximate)
   - Job notes (optional, internal only, never sent to the customer)
 - **FR-011** A job must have at least one item. A job can have up to 20 items.
@@ -159,7 +160,7 @@ Active jobs that are already paid stay in Active until they are marked finished.
 - **FR-017** Edits save directly. Every edit is logged. There is no lock after a message has been sent.
 - **FR-018** Phone numbers are stored in E.164 format (for example, +447700900123). Entries such as 07700 900123 or +44 7700 900123 are converted. Invalid numbers are rejected with a message.
 - **FR-019** Customers are matched by phone number. If a phone number already exists with a different name, Samira is asked which name to keep. Nothing is overwritten silently.
-- **FR-020** A deadline in the past shows a warning. Samira can still save, which allows late logging.
+- **FR-020** A requested completion deadline in the past shows a warning. Samira can still save, which allows late logging.
 
 ### 7.3 Customer messages
 
@@ -186,7 +187,7 @@ Active jobs that are already paid stay in Active until they are marked finished.
 
 - **FR-050** The menu lists: Active, Awaiting payment, Overdue, History, Monthly totals and Message settings. Opening the app shows Active.
 - **FR-051** Sorting:
-  - Active: by deadline, soonest first
+  - Active: by requested completion deadline, soonest first
   - Awaiting payment: by due date, soonest first
   - Overdue: by days overdue, most first
   - History: by most recent closing date
@@ -411,7 +412,7 @@ Rework is a job type, not a status, so it is shown as a tag beside the status ba
 - **Phone input:** `inputmode="tel"`, `autocomplete="tel"`.
 - **Date input:** native date picker. Displayed as "Fri 27 Nov 2026".
 - **Item card:** stacked fields, "Remove item" text button at the bottom. "Add another item" button below the last item.
-- **Job card:** line 1 is reference and customer name. Line 2 is the first item's service and "+N more" if there are more items. Line 3 is the deadline or due date and the total. The status badge sits at the top right.
+- **Job card:** line 1 is reference and customer name. Line 2 is the first item's service and "+N more" if there are more items. Line 3 is the requested completion deadline or due date and the total. The status badge sits at the top right.
 - **Action bar:** fixed at the bottom of the job screen. Shows up to two primary actions for the job's current state. Other actions sit under "More".
 - **Menu:** opens a full-height sheet from the header. Lists views with counts. Sign out is at the bottom.
 - **Confirmation dialog:** a title, one sentence explaining the consequence, and two buttons. "Cancel" on the left, the action on the right. Destructive actions use the danger button.
@@ -459,7 +460,7 @@ Hi {first_name}, {opening_line}
 {item_lines}
 
 Total ({cost_status}): £{total}
-Deadline: {deadline_long}
+Requested completion deadline: {deadline_long}
 
 Drop-off and collection: {hours}
 Address: {address}
@@ -543,7 +544,7 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 | TC-C12 | A | Edit a job after the message was opened | Edit saved. Event logged. No lock. A new link reflects the new content. |
 | TC-C13 | A | Fitting notes and job notes are entered | Neither appears in the message text. |
 | TC-C14 | A | Switch cost status from Approximate to Confirmed | Message shows "Total (confirmed)" |
-| TC-C15 | A | Deadline in the past | Warning shown. Save allowed after confirmation. |
+| TC-C15 | A | Requested completion deadline in the past | Warning shown. Save allowed after confirmation. |
 | TC-C16 | A | 21st item added | Rejected, with a message that the limit is 20 |
 
 ### 12.4 Customer messages
@@ -551,7 +552,7 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 | ID | Type | Scenario | Expected result |
 |---|---|---|---|
 | TC-D01 | A | Build the link for +447700900123 | Starts `https://wa.me/447700900123?text=` |
-| TC-D02 | A | Build the confirmation message | Starts with "SamiDress". Includes reference, every item in order, total, deadline, hours, address and payment term. |
+| TC-D02 | A | Build the confirmation message | Starts with "SamiDress". Includes reference, every item in order, total, requested completion deadline, hours, address and payment term. |
 | TC-D03 | A | Decode the link text | Line breaks, £, &, #, apostrophes and accented characters survive unchanged |
 | TC-D04 | M | Tap "Send to customer" | WhatsApp opens with the customer selected. Log shows "WhatsApp opened" with time. The app shows "WhatsApp opened", not "Sent". |
 | TC-D05 | M | Tick "Message sent" | Timestamp saved. Badge shows "Message sent" with the date. |
@@ -587,7 +588,7 @@ Each test is marked **A** (automated), **M** (manual, on Samira's phone) or **S*
 
 | ID | Type | Scenario | Expected result |
 |---|---|---|---|
-| TC-F01 | M | Open the app | Active list shown, sorted by deadline, soonest first |
+| TC-F01 | M | Open the app | Active list shown, sorted by requested completion deadline, soonest first |
 | TC-F02 | A | Awaiting payment list | Sorted by due date, soonest first |
 | TC-F03 | A | Overdue list | Sorted by days overdue, most first. Each row shows "N days overdue". |
 | TC-F04 | A | Menu count for Overdue | Matches the number of rows in the Overdue view |
